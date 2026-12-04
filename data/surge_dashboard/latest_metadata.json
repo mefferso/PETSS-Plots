@@ -1,8 +1,8 @@
 {
-  "fetched_utc": "2026-12-03T13:43:51Z",
-  "petss_cycle_date_utc": "20261203",
-  "petss_cycle_hour_utc": "06",
-  "petss_archive_url": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/petss/prod/petss.20261203/petss.t06z.gefs_csv.tar.gz",
+  "fetched_utc": "2026-12-04T08:29:24Z",
+  "petss_cycle_date_utc": "20261204",
+  "petss_cycle_hour_utc": "00",
+  "petss_archive_url": "https://nomads.ncep.noaa.gov/pub/data/nccf/com/petss/prod/petss.20261204/petss.t00z.gefs_csv.tar.gz",
   "petss_station_id": "8761927",
   "petss_station_name": "New Canal Station, LA",
   "tide_station_id": "8761927",
