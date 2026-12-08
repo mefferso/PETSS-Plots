@@ -1,8 +1,8 @@
 {
-  "fetched_utc": "2026-12-08T05:21:23Z",
+  "fetched_utc": "2026-12-08T17:04:33Z",
   "station": "KNEW",
-  "nbm_cycle_time_utc": "2026-12-08T04:00:00Z",
-  "source_url": "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261208/04/text/blend_nbhtx.t04z",
+  "nbm_cycle_time_utc": "2026-12-08T16:00:00Z",
+  "source_url": "https://noaa-nbm-grib2-pds.s3.amazonaws.com/blend.20261208/16/text/blend_nbhtx.t16z",
   "raw_station_block_file": "data/surge_dashboard/knew_nbm_raw.txt",
   "parsed_csv_file": "data/surge_dashboard/knew_nbm_hourly.csv"
 }
