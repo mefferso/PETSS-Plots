@@ -1,11 +1,11 @@
 {
-  "generated_utc": "2026-12-27T00:15:59Z",
-  "generated_local": "2026-12-26 18:15 CST",
+  "generated_utc": "2026-12-27T06:12:55Z",
+  "generated_local": "2026-12-27 00:12 CST",
   "headline": "Modest surge signal: forecast surge peaks near 0.50 ft.",
   "series_count": 91,
   "max_surge_ft": 0.5,
-  "max_twl_ft": 0.647,
-  "max_gust_kt": 28.0,
+  "max_twl_ft": 0.62,
+  "max_gust_kt": 27.0,
   "next_high_tide": {
     "time_utc": "2026-12-27T15:55:00Z",
     "time_local": "2026-12-27 09:55 CST",
@@ -13,9 +13,9 @@
     "value_ft": 0.11
   },
   "next_low_tide": {
-    "time_utc": "2026-12-27T03:09:00Z",
-    "time_local": "2026-12-26 21:09 CST",
+    "time_utc": "2026-12-28T03:48:00Z",
+    "time_local": "2026-12-27 21:48 CST",
     "type": "L",
-    "value_ft": -0.414
+    "value_ft": -0.368
   }
 }
