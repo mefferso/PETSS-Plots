@@ -97,3 +97,13 @@ outputs/tables/latest_forecast.csv
 ## Important caveats
 
 This is an experimental statistical tool. It is not a replacement for PETSS/ESTOFS/OFS guidance or operational judgment. The first goal is to quantify how much of NWCL1 rise can be explained by KNEW wind speed, direction, and duration.
+
+### PETSS display uncertainty
+
+NOAA P-ETSS uses **exceedance** levels, not non-exceedance percentiles:
+`TWL90p` is the lower bound and `TWL10p` is the upper bound. The same
+ordering applies to `SURGE90p` / `SURGE10p`. The two display pages preserve
+the raw forecast and datum definitions; missing or inconsistent bounds are
+not silently reordered or rendered as a valid range. The central guidance
+and coastal flood thresholds are independent of the display-band mapping.
+See [NOAA's P-ETSS methodology](https://slosh.nws.noaa.gov/docs/data/2019_ETSS2p3_P-ETSS1p1.pdf).

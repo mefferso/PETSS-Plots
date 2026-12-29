@@ -10,7 +10,7 @@ for (const [name,url] of Object.entries({
  const response=await fetch(url);if(!response.ok)throw new Error(`Library download failed: ${url}`);
  fs.writeFileSync('/tmp/petss-vendor/'+name,Buffer.from(await response.arrayBuffer()));
 }
-const browser=await chromium.launch({headless:true,args:['--no-sandbox']});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {})});const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('https://cdn.plot.ly/**',r=>r.fulfill({path:'/tmp/petss-vendor/plotly.js',contentType:'text/javascript'}));
 await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({path:r.request().url().includes('papaparse')?'/tmp/petss-vendor/papa.js':'/tmp/petss-vendor/chart.js',contentType:'text/javascript'}));
 const base=`http://localhost:${server.address().port}`;
@@ -22,6 +22,26 @@ for(const id of await page.locator('#stationSelect option').evaluateAll(options=
  await page.selectOption('#datumSelect','MLLW');
  const after=await page.evaluate(()=>document.querySelector('#chart').data.map(t=>t.y));
  const offset=await page.evaluate(id=>STATIONS[id].datumOffsetMHHW,id);
+ const forecast=await page.evaluate(()=>document.querySelector('#chart').data.find(t=>t.name==='Forecast water level'));
+ for (const [lo,hi,range] of forecast.customdata) {
+   if(lo===null || hi===null) assert.equal(range,'Unavailable');
+   else {assert.ok(lo<=hi);assert.match(range,/ft MLLW$/);}
+ }
+ if(id==='8761305') {
+   const verified=await page.evaluate(()=>{
+     const graph=document.querySelector('#chart');
+     const curve=graph.data.findIndex(t=>t.name==='Forecast water level');
+     const point=graph.data[curve].customdata.findIndex(d=>d[0]!==null && d[1]>=d[0]);
+     if(point<0)return false;
+     Plotly.Fx.hover(graph,[{curveNumber:curve,pointNumber:point}]);
+     return true;
+   });
+   if(verified) {
+     await page.waitForFunction(()=>document.querySelector('.hovertext')?.textContent?.includes('exceedance'));
+     assert.match(await page.locator('.hovertext').first().textContent(),/90% \(lower\) to 10% \(upper\) exceedance/);
+     await page.evaluate(()=>Plotly.Fx.unhover(document.querySelector('#chart')));
+   }
+ }
  before.forEach((ys,t)=>ys.forEach((v,i)=>{if(v!=null)assert.ok(Math.abs(after[t][i]-v-offset)<1e-9)}));
  if(id==='8760922')assert.equal(after[0][0],3.5);
  await page.selectOption('#datumSelect','MHHW');
@@ -61,6 +81,17 @@ await page.goto(base+'/surge.html');await page.waitForSelector('#datumSelect');a
 const before=await page.evaluate(()=>chart.data.datasets.map(d=>d.data));
 await page.selectOption('#datumSelect','MLLW');const after=await page.evaluate(()=>chart.data.datasets.map(d=>d.data));
 assert.deepEqual(before[4],after[4]);assert.ok(Math.abs(after[5][0]-before[5][0]-0.41)<1e-9);
+const labels=await page.evaluate(()=>chart.data.datasets.map(d=>d.label));
+assert.match(labels[0],/10% exceedance \(upper\)/);assert.match(labels[1],/10–90% exceedance band/);
+for(const i of [0,2]) after[i].forEach((v,j)=>{if(v!==null)assert.ok(v>=after[i+1][j]);});
+assert.deepEqual(await page.evaluate(()=>[0,1,2,3].map(i=>chart.isDatasetVisible(i))),[true,true,false,false]);
+await page.click('#toggleTwlBand');
+assert.deepEqual(await page.evaluate(()=>[2,3].map(i=>chart.isDatasetVisible(i))),[true,true]);
+await page.selectOption('#datumSelect','MHHW');
+assert.deepEqual(await page.evaluate(()=>[2,3].map(i=>chart.isDatasetVisible(i))),[true,true]);
+await page.selectOption('#datumSelect','MLLW');
+await page.click('#toggleTwlBand');
+assert.deepEqual(await page.evaluate(()=>[2,3].map(i=>chart.isDatasetVisible(i))),[false,false]);
 await page.click('#refreshBtn');await page.waitForFunction(()=>!document.querySelector('#refreshBtn').disabled);assert.equal(await page.locator('#datumSelect').inputValue(),'MLLW');
 assert.deepEqual(errors,[]);console.log('PASS: real Chromium + Plotly/Chart.js; nine stations, observation-only traces, datum switching, Pilots thresholds, surge invariance, refresh, zero page errors');
 await browser.close();server.close();
