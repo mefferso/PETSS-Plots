@@ -131,3 +131,56 @@ test('late observation response cannot replace a PETSS station',async()=>{
  resolve({ok:true,json:async()=>JSON.parse(fs.readFileSync('data/observations/BSGL1.json'))});
  await new Promise(r=>setImmediate(r));assert.equal(JSON.stringify(p.context.plot),before);
 });
+
+test('station hover uses 90% exceedance lower and 10% exceedance upper; bad pairs remain unavailable',()=>{
+  const p=page('index.html');
+  // Actual Shell Beach Dec 31 06Z values, plus tie, missing and inverted fixtures.
+  p.context.Papa.parse=(_url,opts)=>opts.complete({data:[
+    'TIME,TIDE,OB,SURGE,BIAS,TWL,SURGE90p,TWL90p,SURGE10p,TWL10p'.split(','),
+    '202612310600,0.539,,0.500,-0.115,0.924,0.400,0.824,0.700,1.124'.split(','),
+    '202612310700,0.5,,0.5,,1,0.5,1,0.5,1'.split(','),
+    '202612310800,0.5,,0.5,,1,,,0.7,1.2'.split(','),
+    '202612310900,0.5,,0.5,,1,0.7,1.2,0.3,0.8'.split(',')
+  ]});
+  p.run('loadStation("8761305")');
+  p.el('datumSelect').value='MLLW';p.el('datumSelect').change();
+  let forecast=p.context.plot.traces.find(t=>t.name==='Forecast water level');
+  assert.deepEqual(JSON.parse(JSON.stringify(forecast.customdata.map(d=>d.slice(0,2)))), [[0.824,1.124],[1,1],[null,null],[null,null]]);
+  assert.match(forecast.hovertemplate,/exceedance/i);
+  assert.match(forecast.customdata[0][2],/0\.82.*1\.12/);
+  assert.match(forecast.customdata[2][2],/unavailable/i);
+  assert.match(forecast.customdata[3][2],/unavailable/i);
+  const top=p.context.plot.traces.find(t=>t.name.includes('upper bound'));
+  const bottom=p.context.plot.traces.find(t=>t.fill==='tonexty');
+  assert.deepEqual(JSON.parse(JSON.stringify(top.y)),[1.124,1,null,null]);
+  assert.deepEqual(JSON.parse(JSON.stringify(bottom.y)),[0.824,1,null,null]);
+  p.el('datumSelect').value='MHHW';p.el('datumSelect').change();
+  forecast=p.context.plot.traces.find(t=>t.name==='Forecast water level');
+  assert.ok(Math.abs(forecast.customdata[0][0]-(0.824-0.97))<1e-9);
+  assert.ok(Math.abs(forecast.customdata[0][1]-(1.124-0.97))<1e-9);
+  assert.ok(Math.abs(forecast.y[0]-(0.924-0.97))<1e-9);
+});
+
+test('New Canal surge and TWL exceedance bounds are labeled and invalid pairs are not drawn',async()=>{
+  const p=page('surge.html');
+  await new Promise(resolve=>setImmediate(resolve));
+  const raw=JSON.parse(fs.readFileSync('data/surge_dashboard/chart_data.json','utf8'));
+  // Frozen Dec. 29 source fixture: New Canal Jan. 1 03Z. Live archive rolls.
+  const row={time_utc:'2027-01-01T03:00:00Z',time_local:'2026-12-31 21:00 CST',surge_ft:0.3,surge90_ft:0.3,surge10_ft:0.4,twl_ft:0.016,twl90_ft:0.016,twl10_ft:0.116,tide_ft:-0.159};
+  const series=[row,{...row,surge90_ft:0.4,surge10_ft:0.3,twl90_ft:2,twl10_ft:1},
+    {...row,surge90_ft:null,twl10_ft:null},{...row,surge90_ft:0.4,surge10_ft:0.4,twl90_ft:1,twl10_ft:1}];
+  p.run('selectedDatum="MLLW"');
+  p.run(`buildChart(${JSON.stringify({...raw,series})})`);
+  const ds=p.context.chartConfig.data.datasets;
+  assert.match(ds[0].label,/10% exceedance.*upper/i);
+  assert.match(ds[1].label,/10–90% exceedance band/i);
+  assert.deepEqual(Array.from(ds[0].data),[0.4,null,null,0.4]);
+  assert.deepEqual(Array.from(ds[1].data),[0.3,null,null,0.4]);
+  assert.deepEqual(Array.from(ds[2].data),[row.twl10_ft,null,null,1]);
+  assert.deepEqual(Array.from(ds[3].data),[row.twl90_ft,null,null,1]);
+  const label=p.context.chartConfig.options.plugins.tooltip.callbacks.label;
+  assert.match(label({dataset:ds[1],datasetIndex:1,parsed:{y:0.3}}),/90% exceedance.*lower.*0\.30 ft departure/i);
+  assert.match(label({dataset:ds[3],datasetIndex:3,parsed:{y:row.twl90_ft}}),/90% exceedance.*lower.*ft MLLW/i);
+  assert.equal(ds[4].data[0],row.surge_ft);
+  assert.equal(ds[5].data[0],row.twl_ft);
+});

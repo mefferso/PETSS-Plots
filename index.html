@@ -203,7 +203,7 @@
 
         <div class="meta">
           <div class="pill"><strong>Observed window:</strong> last 72 hours</div>
-          <div class="pill" id="forecastPill"><strong>Forecast band:</strong> likely range</div>
+          <div class="pill" id="forecastPill"><strong>Forecast band:</strong> 10–90% exceedance</div>
           <div class="pill" id="sourcePill" hidden></div>
           <div class="pill" id="latestPill" hidden></div>
           <div class="pill" id="datumPill"><strong>Datum:</strong> MHHW</div>
@@ -419,7 +419,7 @@
         toggle.disabled = Boolean(station.observationOnly);
         if (toggle.parentElement) toggle.parentElement.hidden = Boolean(station.observationOnly);
       }
-      document.getElementById('forecastPill').textContent = station.observationOnly ? 'Observations Only' : 'Forecast band: likely range';
+      document.getElementById('forecastPill').textContent = station.observationOnly ? 'Observations Only' : 'Forecast band: 10–90% exceedance';
       for (const id of ['sourcePill','latestPill']) {
         const el = document.getElementById(id);
         el.hidden = !station.observationOnly;
@@ -551,7 +551,12 @@
             if (tide !== null) astro.push({ dt, valueMLLW: tide });
             if (ob !== null) observed.push({ dt, valueMLLW: ob });
             if (twl !== null) forecast.push({ dt, valueMLLW: twl });
-            if (twl10 !== null && twl90 !== null) band.push({ dt, lowMLLW: twl10, highMLLW: twl90 });
+            // NOAA fields are exceedance levels, not non-exceedance percentiles.
+            // Missing or inverted endpoints break the band; never sort them.
+            const validBand = twl90 !== null && twl10 !== null && twl90 <= twl10;
+            if (twl !== null || validBand) band.push({
+              dt, lowMLLW: validBand ? twl90 : null, highMLLW: validBand ? twl10 : null
+            });
           }
 
           observed.sort((a, b) => a.dt - b.dt);
@@ -655,7 +660,11 @@
 
             const customdataForecast = filteredForecast.map(d => {
               const match = bandLookup.get(d.dt.getTime());
-              return match ? [match.low, match.high] : [null, null];
+              if (!match || match.low === null || match.high === null) {
+                return [null, null, "Unavailable"];
+              }
+              return [match.low, match.high,
+                `${match.low.toFixed(2)} – ${match.high.toFixed(2)} ft ${datum}`];
             });
 
             const allPeaks = [];
@@ -749,7 +758,7 @@
                 hovertemplate:
                   `%{x|%a, %b %-d, %-I:%M %p}` +
                   `<br>Expected water level: %{y:.2f} ft ${datum}` +
-                  `<br>Possible range: %{customdata[0]:.2f} – %{customdata[1]:.2f} ft ${datum}` +
+                  `<br>90% (lower) to 10% (upper) exceedance: %{customdata[2]}` +
                   `<extra></extra>`
               },
               {
@@ -759,7 +768,7 @@
                 line: { color: "rgba(0,0,0,0)" },
                 hoverinfo: "skip",
                 showlegend: false,
-                name: "Range upper bound"
+                name: "10% exceedance (upper bound)"
               },
               {
                 x: xBand,
@@ -768,7 +777,7 @@
                 line: { color: "rgba(0,0,0,0)" },
                 fill: "tonexty",
                 fillcolor: "rgba(31,119,180,0.18)",
-                name: "Likely range",
+                name: "10–90% exceedance band",
                 hoverinfo: "skip"
               },
               {
